@@ -1,0 +1,106 @@
+networks:
+  - name: local
+    mode: managed
+    # Serves Internet Identity at id.ai.localhost:<port>, for the sign-in
+    # buttons.
+    ii: true
+    gateway:
+      port: 0
+
+# Three frontends, each a dfinity/certified-assets canister (v1.1.0-beta.5),
+# deployed the way the static-site recipe deploys one: the released canister
+# wasm, synced by the released sync plugin. The canister refuses a plugin of any
+# other version, so the two are pinned together.
+#
+# Each frontend is assembled from its own directory plus `shared/` (the sign-in
+# widget and the vendored SDK) into `dist/<name>`, and has two sync steps:
+#   1. the certified-assets plugin uploads `dist/<name>`;
+#   2. icp-cli-quickjs-plugin runs `sync/well-known.js`, which writes the
+#      canister's `/.well-known/ic-domains`, `ii-derivation-origin` and
+#      `ii-alternative-origins`, with `launchpad` as the derivation origin of
+#      every frontend.
+canisters:
+  - name: openhr
+    build:
+      steps:
+        - type: script
+          commands:
+            - sh -c 'rm -rf dist/openhr && mkdir -p dist/openhr && cp -R openhr/. shared/. dist/openhr/'
+        - type: pre-built
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/canister-release.wasm.gz
+          sha256: f501e77c343ed8fc5c1fb5e692b71825d68c97f2f8114b4116b2923bed68f392
+    sync:
+      steps:
+        - type: plugin
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/plugin-release.wasm
+          sha256: 39274ede48756c581db81a172f68552a7f86d19e7b611962e121b21dae540f49
+          dirs:
+            - dist/openhr
+        - type: plugin
+          url: https://github.com/dfinity/icp-cli-quickjs-plugin/releases/download/0.1.0/icp_js_plugin.wasm
+          sha256: 67164eb4fc7b0f8811170cd9aa248040b800960d34096e30eb6fc67a0ff5b41f
+          files:
+            script: sync/well-known.js
+          fields:
+            launcher: launchpad
+            frontends: openhr,openteam,launchpad
+
+  - name: openteam
+    build:
+      steps:
+        - type: script
+          commands:
+            - sh -c 'rm -rf dist/openteam && mkdir -p dist/openteam && cp -R openteam/. shared/. dist/openteam/'
+        - type: pre-built
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/canister-release.wasm.gz
+          sha256: f501e77c343ed8fc5c1fb5e692b71825d68c97f2f8114b4116b2923bed68f392
+    sync:
+      steps:
+        - type: plugin
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/plugin-release.wasm
+          sha256: 39274ede48756c581db81a172f68552a7f86d19e7b611962e121b21dae540f49
+          dirs:
+            - dist/openteam
+        - type: plugin
+          url: https://github.com/dfinity/icp-cli-quickjs-plugin/releases/download/0.1.0/icp_js_plugin.wasm
+          sha256: 67164eb4fc7b0f8811170cd9aa248040b800960d34096e30eb6fc67a0ff5b41f
+          files:
+            script: sync/well-known.js
+          fields:
+            launcher: launchpad
+            frontends: openhr,openteam,launchpad
+
+  - name: launchpad
+    build:
+      steps:
+        - type: script
+          commands:
+            - sh -c 'rm -rf dist/launchpad && mkdir -p dist/launchpad && cp -R launchpad/. shared/. dist/launchpad/'
+        - type: pre-built
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/canister-release.wasm.gz
+          sha256: f501e77c343ed8fc5c1fb5e692b71825d68c97f2f8114b4116b2923bed68f392
+    sync:
+      steps:
+        - type: plugin
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/plugin-release.wasm
+          sha256: 39274ede48756c581db81a172f68552a7f86d19e7b611962e121b21dae540f49
+          dirs:
+            - dist/launchpad
+        - type: plugin
+          url: https://github.com/dfinity/icp-cli-quickjs-plugin/releases/download/0.1.0/icp_js_plugin.wasm
+          sha256: 67164eb4fc7b0f8811170cd9aa248040b800960d34096e30eb6fc67a0ff5b41f
+          files:
+            script: sync/well-known.js
+          fields:
+            launcher: launchpad
+            frontends: openhr,openteam,launchpad
+
+  # The launchpad's data: stores the map `toggle.sh` sends it and serves it to
+  # the launchpad page, which draws one button per app from it.
+  - name: launchpad-backend
+    build:
+      steps:
+        - type: script
+          commands:
+            - cargo build --locked --manifest-path backend/Cargo.toml --target wasm32-unknown-unknown --profile canister-release
+            - sh -c 'cp backend/target/wasm32-unknown-unknown/canister-release/launchpad_backend.wasm "$ICP_WASM_OUTPUT_PATH"'

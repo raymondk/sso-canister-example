@@ -1,0 +1,6 @@
+# Written by the second sync step (sync/well-known.js), not shipped in this
+# directory. Without these lines each deploy's asset sync would delete them,
+# and they would be missing until that step wrote them again.
+/.well-known/ic-domains
+/.well-known/ii-derivation-origin
+/.well-known/ii-alternative-origins

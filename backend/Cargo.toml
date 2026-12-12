@@ -1,0 +1,24 @@
+[package]
+name = "launchpad-backend"
+description = "The launchpad's backend canister"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+candid = "0.10.18"
+ic-cdk = "0.20.1"
+serde = { version = "1.0", features = ["derive"] }
+
+[dev-dependencies]
+candid_parser = "0.4.0"
+
+[profile.canister-release]
+inherits = "release"
+debug = false
+lto = true
+opt-level = "z"
