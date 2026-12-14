@@ -135,6 +135,6 @@ if (backend) {
 
   // Typed by the backend's own interface, read from its `candid:service`
   // metadata.
-  callTyped(backend, "on_config_update", list);
+  callTyped(backend, "set_apps", list);
   eprint(`${me}: sent ${backend} ${list.length} apps: ${list.map(([, a]) => a.name).join(", ")}`);
 }

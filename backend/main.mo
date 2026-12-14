@@ -1,8 +1,12 @@
 // The launchpad's backend canister.
 //
 // The launchpad's sync step (`sync/well-known.js`) sends it, through
-// `on_config_update`, a map of the apps with their names, icons and domains. It keeps the whole map, so the launchpad page
-// can list every app.
+// `set_apps`, a map of the apps with their names, icons and domains. It keeps
+// the whole map, so the launchpad page can list every app.
+//
+// The method is not called `on_config_update`: an Open Cloud engine's operator
+// calls that method on every canister of an app, with an argument of its own
+// shape, which this canister would trap on.
 
 import Principal "mo:core/Principal";
 import Runtime "mo:core/Runtime";
@@ -25,7 +29,7 @@ persistent actor {
 
   // Replaces the stored map. This canister needs no entry of its own: it is the
   // listing, not one of the apps listed.
-  public shared ({ caller }) func on_config_update(update : ConfigUpdate) : async () {
+  public shared ({ caller }) func set_apps(update : ConfigUpdate) : async () {
     if (not Principal.isController(caller)) {
       Runtime.trap("only a controller may update the config");
     };

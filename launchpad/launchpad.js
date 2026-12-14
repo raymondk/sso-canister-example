@@ -1,6 +1,6 @@
 // Draws one button per app from the list the launchpad-backend canister holds.
-// That list is whatever the last `on_config_update` call delivered, so the
-// buttons follow the config without a redeploy.
+// That list is whatever the last `set_apps` call delivered, which the
+// launchpad's sync step makes on every deploy.
 
 import { Actor, HttpAgent, safeGetCanisterEnv } from "./vendor/icp-sdk.js";
 

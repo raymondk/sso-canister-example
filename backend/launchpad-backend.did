@@ -1,4 +1,4 @@
-// The launchpad's backend: it keeps the map `on_config_update` delivers and
+// The launchpad's backend: it keeps the map `set_apps` delivers and
 // serves it to the launchpad page.
 
 // One app's entry in a config update.
@@ -17,7 +17,7 @@ type ConfigUpdate = vec record { principal; CanisterConfig };
 service: {
   // Replaces the stored map with the argument. Controllers only. Rejected if a
   // canister id appears more than once.
-  on_config_update: (ConfigUpdate) -> ();
+  set_apps: (ConfigUpdate) -> ();
 
   // The stored map, in the order it was sent.
   list_canisters: () -> (ConfigUpdate) query;
