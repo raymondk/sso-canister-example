@@ -4,3 +4,4 @@
 /.well-known/ic-domains
 /.well-known/ii-derivation-origin
 /.well-known/ii-alternative-origins
+/.well-known/ii-auth-callbacks

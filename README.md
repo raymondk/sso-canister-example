@@ -3,6 +3,8 @@
 Three frontends (`launchpad`, `openhr`, `openteam`) and a backend. A person who
 signs in with Internet Identity on any frontend gets the same principal on all of
 them, because every frontend derives its principals for the launchpad's origin.
+And they sign in once: a frontend opened afterwards asks Internet Identity for
+that same sign-in without showing anything.
 
 ## What it demonstrates
 
@@ -15,7 +17,7 @@ them, because every frontend derives its principals for the launchpad's origin.
 - **A second sync step in JavaScript.** After the assets are synced,
   [icp-cli-quickjs-plugin](https://github.com/dfinity/icp-cli-quickjs-plugin) 0.1.0
   runs [`sync/well-known.js`](sync/well-known.js) against the same canister. It
-  writes three files with `upload_assets`, in the formats certified-assets'
+  writes four files with `upload_assets`, the first three in the formats certified-assets'
   `on_config_update` uses (see
   [certified-assets#156](https://github.com/dfinity/certified-assets/pull/156)),
   without anyone having to call `on_config_update`:
@@ -25,6 +27,7 @@ them, because every frontend derives its principals for the launchpad's origin.
   | `/.well-known/ic-domains` | its own domain | its own domain |
   | `/.well-known/ii-derivation-origin` | the launchpad's origin | the launchpad's origin |
   | `/.well-known/ii-alternative-origins` | its own origin, then every other frontend's | its own origin |
+  | `/.well-known/ii-auth-callbacks` | its own `/reauth.html` | its own `/reauth.html` |
 
   Every domain is `<canister-id>.icp.net`, and every origin
   `https://<canister-id>.icp.net`, in every environment, a local network included.
@@ -35,7 +38,12 @@ them, because every frontend derives its principals for the launchpad's origin.
   *Sign in with Internet Identity* button and a read-only box showing the signed-in
   principal. It reads the page's own `/.well-known/ii-derivation-origin` and passes
   it to the `AuthClient` as the derivation origin.
-- **Keeping the written files across deploys.** Each site lists the three files in
+- **Signing in once.** A page that holds no sign-in sends the person to
+  [`shared/reauth.html`](shared/reauth.html), which asks Internet Identity for
+  the sign-in it already keeps for the app, with `prompt: "none"` over the
+  redirect transport, and comes straight back. See
+  [Signing in once](#signing-in-once).
+- **Keeping the written files across deploys.** Each site lists the four files in
   `_preserve`, so the asset sync of the next deploy does not delete them before the
   JavaScript step writes them again.
 - **A launchpad drawn from a backend.** `launchpad-backend` is a small Motoko
@@ -75,6 +83,9 @@ installing can change. The domain is theirs, so the file names none.
 │   └── apps.json         # each app's display name and icon
 ├── shared                # copied into every frontend at build time
 │   ├── auth.js           # the sign-in button and principal box
+│   ├── session.js        # how a client is built, shared by auth.js and reauth.js
+│   ├── reauth.html       # the page a silent sign-in runs on and returns to
+│   ├── reauth.js
 │   ├── auth.css
 │   └── vendor/icp-sdk.js # the ICP JavaScript SDK, pre-bundled
 ├── launchpad             # site: sign-in, plus one button per app
@@ -155,6 +166,41 @@ refuses the sign-in unless the page's own origin is listed there.
   locally: each frontend signs in for its own origin and shows a principal of its
   own.
 
+### Signing in once
+
+The same principal is not yet a single sign-in: each frontend is its own origin
+and holds its own credential. Three things make one sign-in serve all of them.
+
+1. **The sign-in is kept.** Every client is built with `resumable: true`
+   ([`shared/session.js`](shared/session.js)), which asks Internet Identity to
+   keep the sign-in so that it can answer for it again without the person.
+2. **A frontend without a sign-in asks silently.** On load,
+   [`shared/auth.js`](shared/auth.js) sends such a page to `/reauth.html`, once
+   per tab. [`shared/reauth.js`](shared/reauth.js) builds a second client with
+   `transport: "redirect"` and `prompt: "none"` and calls `signIn`: Internet
+   Identity returns a credential for the kept sign-in, or says that it needs the
+   person, and the page goes back to where it came from. Signed in, or with the
+   sign-in button as before. The launchpad's buttons pass on who is signed in
+   (`?hint=<principal>`), so the answer is for that account.
+3. **Each origin declares the page Internet Identity returns to.** The sync step
+   writes `/.well-known/ii-auth-callbacks` on every frontend, listing its own
+   `https://<canister-id>.icp.net/reauth.html`. A sign-in over the redirect
+   transport is delivered only to a declared callback.
+
+Signing out on any frontend ends the kept sign-in, so no other frontend can
+resume it. A frontend that is already open keeps its own credential until it is
+signed out there or the credential expires: these origins share no storage, so
+one cannot tell the others.
+
+Limits:
+
+- **A custom domain signs in with the button.** Only the `.icp.net` address is
+  declared in `ii-auth-callbacks`, and `auth.js` checks the declaration before
+  it leaves the page, since an undeclared callback is a sign-in that never comes
+  back. On a cloud engine nothing adds a domain to that file yet.
+- **Not on a local network**, where the page passes no derivation origin and
+  every frontend has a principal of its own.
+
 ### Sharing the principal on a local network
 
 A local network can serve the frontends at an origin Internet Identity can
@@ -209,7 +255,8 @@ npm install @icp-sdk/core@6.1.4 @icp-sdk/auth@11.3.0 esbuild
 cat > entry.js <<'JS'
 export { Actor, HttpAgent } from "@icp-sdk/core/agent";
 export { safeGetCanisterEnv } from "@icp-sdk/core/agent/canister-env";
-export { AuthClient } from "@icp-sdk/auth/client";
+export { Principal } from "@icp-sdk/core/principal";
+export { AuthClient, InteractionRequiredError } from "@icp-sdk/auth/client";
 JS
 npx esbuild entry.js --bundle --format=esm --minify --target=es2022 \
   --legal-comments=inline --outfile=icp-sdk.js
