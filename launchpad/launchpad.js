@@ -38,9 +38,8 @@ const canisterNames = new Map();
 function canisterUrl(canisterId, ownId) {
   const port = location.port ? `:${location.port}` : "";
   if (isLocalNetwork) {
-    // A project canister at `<name>.local.localhost`, the origin the sync step
-    // lists in the launchpad's `ii-alternative-origins`, so its sign-in shares
-    // the launchpad's principal. Any other canister at `<id>.localhost`.
+    // A project canister at `<name>.local.localhost`, the URL `icp deploy`
+    // prints for it. Any other canister at `<id>.localhost`.
     const name = canisterNames.get(canisterId);
     return name
       ? `${location.protocol}//${name}.local.localhost${port}/`
@@ -123,7 +122,7 @@ function render(list, ownId) {
   status.textContent =
     others.length > 0
       ? ""
-      : "No apps yet. Run ./toggle.sh to send the canisters their config.";
+      : "No apps yet. Run `icp deploy` to send the backend the app list.";
 }
 
 async function main() {

@@ -34,10 +34,14 @@ function identityProvider() {
 //
 // Internet Identity checks it by fetching the launchpad's
 // `ii-alternative-origins`, and refuses the sign-in unless this page's origin
-// is listed there. The sync step lists `https://<canister-id>.icp.net` on
-// mainnet and `http://<canister-name>.local.localhost:8000` on a local network,
-// so open the frontends at those URLs.
+// is listed there. The sync step lists only `https://<canister-id>.icp.net`
+// origins, so open the frontends at those URLs on mainnet.
+//
+// Not used on a local network: those names do not resolve to it, so Internet
+// Identity would refuse every sign-in. Locally each page signs in for its own
+// origin instead, and shows a principal of its own.
 async function derivationOrigin() {
+  if (isLocalNetwork) return undefined;
   try {
     const response = await fetch("/.well-known/ii-derivation-origin", { cache: "no-store" });
     if (!response.ok) return undefined;

@@ -11,22 +11,16 @@
 //   The launcher lists its own origin and every other frontend's; any other
 //   frontend lists only its own, since nothing derives against it.
 //
-// Every canister's domain depends on the environment being synced:
-// - `ic`: `<canister-id>.icp.net`, served over `https://`;
-// - any other (a local network): `<canister-name>.local.localhost:8000`,
-//   served over `http://` by the local network's gateway on port 8000 (see
-//   icp.yaml). The local gateway serves a canister at `<name>.local.localhost`
-//   (and at `<canister-id>.localhost`), but not at `<canister-id>.local.localhost`,
-//   so the name is what makes these origins reachable.
+// Every canister's domain is `<canister-id>.icp.net`, served over `https://`,
+// in every environment. On a local network these names do not resolve, so the
+// files are written all the same but Internet Identity cannot verify them there.
 //
 // Fields, from the step in icp.yaml:
 //   launcher   the name of the canister the others derive against
 //   frontends  the names of every frontend canister, comma-separated,
 //              the launcher included
 
-const isIc = environment === "ic";
-const DOMAIN_SUFFIX = isIc ? "icp.net" : "local.localhost:8000";
-const SCHEME = isIc ? "https" : "http";
+const DOMAIN_SUFFIX = "icp.net";
 
 function requireField(name) {
   const value = (fields[name] ?? "").trim();
@@ -51,7 +45,7 @@ function idOf(name) {
 }
 
 function domainOf(name) {
-  return `${isIc ? idOf(name) : name}.${DOMAIN_SUFFIX}`;
+  return `${idOf(name)}.${DOMAIN_SUFFIX}`;
 }
 
 // The canister being synced, by name.
@@ -64,13 +58,13 @@ if (!me) {
 }
 
 const myDomains = [domainOf(me)];
-const derivationOrigin = `${SCHEME}://${domainOf(launcher)}`;
+const derivationOrigin = `https://${domainOf(launcher)}`;
 
 // Own domains first, then the other frontends', each once.
 const alternativeOrigins =
   me === launcher
-    ? [...new Set([...myDomains, ...frontends.map(domainOf)])].map((d) => `${SCHEME}://${d}`)
-    : myDomains.map((d) => `${SCHEME}://${d}`);
+    ? [...new Set([...myDomains, ...frontends.map(domainOf)])].map((d) => `https://${d}`)
+    : myDomains.map((d) => `https://${d}`);
 
 const assets = [
   {
@@ -101,3 +95,46 @@ callTyped(self, "upload_assets", assets);
 eprint(`${me}: ic-domains ${myDomains.join(", ")}`);
 eprint(`${me}: ii-derivation-origin ${derivationOrigin}`);
 eprint(`${me}: ii-alternative-origins ${alternativeOrigins.join(", ")}`);
+
+// ───────── The launchpad's app list ─────────
+//
+// On the step that names a `backend` (the launchpad's), also send that canister
+// the list of frontends the launchpad page draws its buttons from: each one's
+// name and icon from `apps.json` (declared under the `apps` key), and its
+// domain. The launchpad leaves itself out of the buttons.
+
+const backend = (fields.backend ?? "").trim();
+if (backend) {
+  const appsPath = (fileKeys.apps ?? [])[0];
+  if (!appsPath) throw new Error("the step names a `backend` but declares no `apps` file");
+  const apps = JSON.parse(files[appsPath]);
+
+  // An icon path in `apps.json` is a file the app serves itself. On mainnet it
+  // is loaded from the app's `.icp.net` domain; on a local network, where that
+  // name does not resolve, from the app's canister URL on the local gateway.
+  const iconUrl = (name, path) => {
+    if (!path) return null;
+    if (environment === "ic") return `https://${domainOf(name)}${path}`;
+    // `gatewayUrl` is like `http://localhost:8000/`. QuickJS has no `URL`, so
+    // it is taken apart by hand.
+    const match = /^(https?):\/\/([^/:]+)(:\d+)?/.exec(gatewayUrl ?? "");
+    if (!match) return null;
+    const [, scheme, hostname, port = ""] = match;
+    const host = hostname === "127.0.0.1" ? "localhost" : hostname;
+    return `${scheme}://${idOf(name)}.${host}${port}${path}`;
+  };
+
+  const list = frontends.map((name) => [
+    idOf(name),
+    {
+      domains: [domainOf(name)],
+      name: apps[name]?.name ?? name,
+      icon: iconUrl(name, apps[name]?.icon),
+    },
+  ]);
+
+  // Typed by the backend's own interface, read from its `candid:service`
+  // metadata.
+  callTyped(backend, "on_config_update", list);
+  eprint(`${me}: sent ${backend} ${list.length} apps: ${list.map(([, a]) => a.name).join(", ")}`);
+}

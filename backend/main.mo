@@ -1,7 +1,7 @@
 // The launchpad's backend canister.
 //
-// `toggle.sh` sends it, through `on_config_update`, a map of the apps with
-// their names, icons and domains. It keeps the whole map, so the launchpad page
+// The launchpad's sync step (`sync/well-known.js`) sends it, through
+// `on_config_update`, a map of the apps with their names, icons and domains. It keeps the whole map, so the launchpad page
 // can list every app.
 
 import Principal "mo:core/Principal";

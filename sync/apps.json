@@ -1,0 +1,5 @@
+{
+  "openhr": { "name": "OpenHR", "icon": "/icon.svg" },
+  "openteam": { "name": "OpenTeam", "icon": "/icon.svg" },
+  "launchpad": { "name": "Launchpad" }
+}

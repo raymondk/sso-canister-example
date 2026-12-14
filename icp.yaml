@@ -18,7 +18,8 @@ networks:
 #   2. icp-cli-quickjs-plugin runs `sync/well-known.js`, which writes the
 #      canister's `/.well-known/ic-domains`, `ii-derivation-origin` and
 #      `ii-alternative-origins`, with `launchpad` as the derivation origin of
-#      every frontend.
+#      every frontend. On `launchpad` it also sends `launchpad-backend` the
+#      app list (names and icons from `sync/apps.json`).
 canisters:
   - name: openhr
     build:
@@ -91,12 +92,17 @@ canisters:
           sha256: 67164eb4fc7b0f8811170cd9aa248040b800960d34096e30eb6fc67a0ff5b41f
           files:
             script: sync/well-known.js
+            apps: sync/apps.json
           fields:
             launcher: launchpad
             frontends: openhr,openteam,launchpad
+            # Also send this canister the app list the launchpad draws.
+            backend: launchpad-backend
+          canisters:
+            - launchpad-backend
 
-  # The launchpad's data: stores the map `toggle.sh` sends it and serves it to
-  # the launchpad page, which draws one button per app from it. A Motoko
+  # The launchpad's data: stores the app list the launchpad's sync step sends
+  # it and serves it to the launchpad page, which draws one button per app. A Motoko
   # canister, built by `mops` from the `launchpad-backend` entry in mops.toml.
   - name: launchpad-backend
     recipe:

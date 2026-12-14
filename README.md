@@ -26,17 +26,8 @@ them, because every frontend derives its principals for the launchpad's origin.
   | `/.well-known/ii-derivation-origin` | the launchpad's origin | the launchpad's origin |
   | `/.well-known/ii-alternative-origins` | its own origin, then every other frontend's | its own origin |
 
-  The domains depend on the environment being synced:
-
-  | Environment | Domain | Origin |
-  |---|---|---|
-  | `ic` | `<canister-id>.icp.net` | `https://<canister-id>.icp.net` |
-  | any other (`local`) | `<canister-name>.local.localhost:8000` | `http://<canister-name>.local.localhost:8000` |
-
-  Locally the canister's name is used, not its id, because the local gateway serves
-  a canister at `<name>.local.localhost` (and at `<id>.localhost`) but not at
-  `<id>.local.localhost`. The port is the local network's fixed gateway port in
-  `icp.yaml`.
+  Every domain is `<canister-id>.icp.net`, and every origin
+  `https://<canister-id>.icp.net`, in every environment, a local network included.
 
   `ii-alternative-origins` is served with `Access-Control-Allow-Origin: *`, since
   Internet Identity fetches it.
@@ -49,16 +40,21 @@ them, because every frontend derives its principals for the launchpad's origin.
   JavaScript step writes them again.
 - **A launchpad drawn from a backend.** `launchpad-backend` is a small Motoko
   canister ([`backend/main.mo`](backend/main.mo)), built with the
-  `@dfinity/motoko` recipe from its entry in `mops.toml`. `toggle.sh` sends it a
-  list of apps with names and icons, which it keeps across upgrades, and the
-  launchpad page draws one button per app from it.
+  `@dfinity/motoko` recipe from its entry in `mops.toml`. On every deploy the
+  launchpad's JavaScript sync step also sends it the list of apps: each
+  frontend's name and icon from [`sync/apps.json`](sync/apps.json), and its
+  domain. It keeps the list across upgrades, and the launchpad page draws one
+  button per app from it.
 
 ## Project structure
 
 ```
 .
 ├── icp.yaml              # the four canisters and their sync steps
-├── sync/well-known.js    # the quickjs sync step: writes the .well-known files
+├── sync
+│   ├── well-known.js     # the quickjs sync step: writes the .well-known files,
+│   │                     # and sends the backend the app list
+│   └── apps.json         # each app's display name and icon
 ├── shared                # copied into every frontend at build time
 │   ├── auth.js           # the sign-in button and principal box
 │   ├── auth.css
@@ -67,7 +63,6 @@ them, because every frontend derives its principals for the launchpad's origin.
 │   └── launchpad.js      # queries the backend and draws the buttons
 ├── openhr                # site: sign-in
 ├── openteam              # site: sign-in
-├── toggle.sh             # sends one of two preset app lists to the backend
 ├── mops.toml             # Motoko toolchain, dependencies and the backend entry
 └── backend               # the launchpad-backend canister (Motoko)
     ├── main.mo
@@ -83,7 +78,6 @@ The build step of each frontend copies its own directory and `shared/` into
 - [mops](https://mops.one/docs/install) and `ic-wasm`, for the Motoko backend
   (both come with the icp-cli installation). `mops` installs the Motoko compiler
   version pinned in `mops.toml`.
-- `bash` and `curl`, for `toggle.sh`.
 
 The certified-assets wasms and both sync plugins are downloaded by `icp` from
 their GitHub releases and checked against the hashes in `icp.yaml`.
@@ -102,18 +96,21 @@ Internet Identity (`ii: true` in `icp.yaml`), served at
 files the JavaScript step wrote:
 
 ```
-[openhr] openhr: ic-domains openhr.local.localhost:8000
-[openhr] openhr: ii-derivation-origin http://launchpad.local.localhost:8000
-[openhr] openhr: ii-alternative-origins http://openhr.local.localhost:8000
+[openhr] openhr: ic-domains <openhr-id>.icp.net
+[openhr] openhr: ii-derivation-origin https://<launchpad-id>.icp.net
+[openhr] openhr: ii-alternative-origins https://<openhr-id>.icp.net
+```
+
+and, for the launchpad, the app list it sent the backend:
+
+```
+[launchpad] launchpad: sent launchpad-backend 3 apps: OpenHR, OpenTeam, Launchpad
 ```
 
 Open a frontend at the URL `icp deploy` prints, such as
-`http://openhr.local.localhost:8000/`, and press *Sign in with Internet Identity*. To see the launchpad's buttons, send the backend an app list, and run
-it again to switch to the other preset:
-
-```sh
-./toggle.sh
-```
+`http://launchpad.local.localhost:8000/`, and press *Sign in with Internet
+Identity*. The launchpad also shows a button for each of the other apps. To
+rename an app or change its icon, edit `sync/apps.json` and deploy again.
 
 To look at the written files yourself, open `/.well-known/ic-domains`,
 `/.well-known/ii-derivation-origin` or `/.well-known/ii-alternative-origins` on
@@ -125,25 +122,61 @@ Stop the network when you're done:
 icp network stop
 ```
 
-### Which URL to open
+### Shared principals only on mainnet
 
 Internet Identity checks a derivation origin by fetching the launchpad's
-`/.well-known/ii-alternative-origins`, and refuses the sign-in unless the page's
-own origin is listed there. So a frontend shares the launchpad's principal only
-when opened at the origin the sync step wrote:
+`/.well-known/ii-alternative-origins` from `https://<launchpad-id>.icp.net`, and
+refuses the sign-in unless the page's own origin is listed there.
 
-- locally, `http://<canister-name>.local.localhost:8000/`, which is what
-  `icp deploy` prints and where the launchpad's buttons lead. At
-  `http://<canister-id>.localhost:8000/` Internet Identity answers *Unverified
-  origin*.
-- on mainnet (`icp deploy -e ic`), `https://<canister-id>.icp.net/`. At any other
-  URL, such as `<canister-id>.icp0.io`, Internet Identity refuses the sign-in.
+- On mainnet (`icp deploy -e ic`), open the frontends at
+  `https://<canister-id>.icp.net/`: all three show the same principal. At any
+  other URL, such as `<canister-id>.icp0.io`, Internet Identity refuses the
+  sign-in.
+- On a local network the `.icp.net` names do not resolve, so the files are
+  written but cannot be verified. `auth.js` therefore passes no derivation origin
+  locally: each frontend signs in for its own origin and shows a principal of its
+  own.
+
+### Sharing the principal on a local network
+
+A local network can serve the frontends at an origin Internet Identity can
+verify: `http://<canister-id>.localhost:8000`. (The local gateway does not serve
+`<canister-id>.local.localhost`; it does serve `<canister-name>.local.localhost`,
+which works the same way if you prefer names.) To share the launchpad's
+principal locally, make the files name those origins and let the pages use them:
+
+1. **`sync/well-known.js`**: write local origins for any environment but `ic`.
+   Replace the `DOMAIN_SUFFIX` line with:
+
+   ```js
+   const isIc = environment === "ic";
+   const DOMAIN_SUFFIX = isIc ? "icp.net" : "localhost:8000";
+   const SCHEME = isIc ? "https" : "http";
+   ```
+
+   and use `${SCHEME}://` in place of `https://` in `derivationOrigin` and
+   `alternativeOrigins`. The port is the gateway port fixed in `icp.yaml`.
+2. **`shared/auth.js`**: delete the `if (isLocalNetwork) return undefined;` line
+   in `derivationOrigin()`, so the pages pass the derivation origin locally too.
+3. **`launchpad/launchpad.js`**: have `canisterUrl()` return
+   `` `${location.protocol}//${canisterId}.localhost${port}/` `` on a local
+   network, so the buttons lead to the listed origins.
+4. Deploy again, and open the frontends at `http://<canister-id>.localhost:8000/`
+   (`icp canister status <name> --id-only` gives the id), not at the
+   `<name>.local.localhost` URLs `icp deploy` prints.
+
+The launchpad's `ii-alternative-origins` then lists
+`http://<canister-id>.localhost:8000` for every frontend, and all three show the
+same principal. A page opened at an origin that is not listed, such as
+`http://openhr.local.localhost:8000/`, gets *Unverified origin* from Internet
+Identity.
 
 ## Changing the frontends
 
 To add a frontend, add its canister to `icp.yaml` like `openhr`, and add its name
 to the `frontends` field of every JavaScript sync step. The `launcher` field names
-the canister the others derive against.
+the canister the others derive against. Give it a name and an icon in `sync/apps.json`
+for its launchpad button.
 
 ## The vendored SDK
 
