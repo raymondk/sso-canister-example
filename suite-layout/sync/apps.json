@@ -1,0 +1,5 @@
+{
+  "apps/openhr:frontend": { "name": "OpenHR", "icon": "/icon.svg" },
+  "apps/openteam:frontend": { "name": "OpenTeam", "icon": "/icon.svg" },
+  "launchpad": { "name": "Launchpad" }
+}
