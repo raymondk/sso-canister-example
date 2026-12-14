@@ -24,6 +24,22 @@ const idlFactory = ({ IDL }) => {
 const apps = document.getElementById("apps");
 const status = document.getElementById("status");
 
+// Who is signed in on this page, as the sign-in widget (auth.js) reports it.
+// The buttons pass it on, so the app a person opens asks Internet Identity for
+// that account's sign-in and no other.
+let signedInAs;
+document.addEventListener("sign-in-changed", (event) => {
+  signedInAs = event.detail;
+  for (const button of apps.querySelectorAll("a.app")) button.href = withHint(button.dataset.url);
+});
+
+function withHint(href) {
+  if (!signedInAs) return href;
+  const url = new URL(href);
+  url.searchParams.set("hint", signedInAs);
+  return url.href;
+}
+
 // A local network serves every canister under `localhost`, whatever domains
 // the canister has been told about.
 const isLocalNetwork =
@@ -88,7 +104,8 @@ function appButton([principal, config], ownId) {
 
   const button = document.createElement("a");
   button.className = "app";
-  button.href = appUrl(canisterId, domains, ownId);
+  button.dataset.url = appUrl(canisterId, domains, ownId);
+  button.href = withHint(button.dataset.url);
   button.dataset.canisterId = canisterId;
 
   let picture;

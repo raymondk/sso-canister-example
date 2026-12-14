@@ -11,6 +11,12 @@
 //   The launcher lists its own origin and every other frontend's; any other
 //   frontend lists only its own, since nothing derives against it.
 //
+// - `/.well-known/ii-auth-callbacks`: the pages on this canister's own origin
+//   that Internet Identity may return a sign-in to, as `{"callbacks":[...]}`.
+//   Each frontend lists its `/reauth.html`, the page that signs a person in
+//   without asking when they signed in on another frontend already.
+//   `on_config_update` does not write this one.
+//
 // Every canister's domain is `<canister-id>.icp.net`, served over `https://`,
 // in every environment. On a local network these names do not resolve, so the
 // files are written all the same but Internet Identity cannot verify them there.
@@ -66,6 +72,9 @@ const alternativeOrigins =
     ? [...new Set([...myDomains, ...frontends.map(domainOf)])].map((d) => `https://${d}`)
     : myDomains.map((d) => `https://${d}`);
 
+// The page a silent sign-in returns to, on each of this canister's domains.
+const callbacks = myDomains.map((d) => `https://${d}/reauth.html`);
+
 const assets = [
   {
     key: "/.well-known/ic-domains",
@@ -86,6 +95,13 @@ const assets = [
     headers: [["Access-Control-Allow-Origin", "*"]],
     content: encodeUtf8(JSON.stringify({ alternativeOrigins })),
   },
+  {
+    key: "/.well-known/ii-auth-callbacks",
+    content_type: "application/json",
+    // Internet Identity reads this file from its own origin too.
+    headers: [["Access-Control-Allow-Origin", "*"]],
+    content: encodeUtf8(JSON.stringify({ callbacks })),
+  },
 ];
 
 // One all-or-nothing write. The canister's own interface (its `candid:service`
@@ -95,6 +111,7 @@ callTyped(self, "upload_assets", assets);
 eprint(`${me}: ic-domains ${myDomains.join(", ")}`);
 eprint(`${me}: ii-derivation-origin ${derivationOrigin}`);
 eprint(`${me}: ii-alternative-origins ${alternativeOrigins.join(", ")}`);
+eprint(`${me}: ii-auth-callbacks ${callbacks.join(", ")}`);
 
 // ───────── The launchpad's app list ─────────
 //

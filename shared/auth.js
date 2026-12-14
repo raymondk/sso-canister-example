@@ -6,49 +6,36 @@
 // `/.well-known/ii-derivation-origin`, which the sync step in
 // `well-known.js` points at the launchpad. So the launchpad and every app
 // sign the same person in as the same principal.
-
-import { AuthClient, safeGetCanisterEnv } from "./vendor/icp-sdk.js";
-
-// The Internet Identity canister, which has the same id on mainnet and on a
-// local network started with `ii: true`.
-const II_CANISTER_ID = "rdmx6-jaaaa-aaaaa-aaadq-cai";
-
-// A local network serves every canister under `localhost`.
-const isLocalNetwork =
-  location.hostname === "localhost" || location.hostname.endsWith(".localhost");
-
-// Where the identity provider is. Leaving it out means mainnet's, id.ai. A
-// local network serves its own Internet Identity at `id.ai.localhost`, on the
-// same port as everything else.
-function identityProvider() {
-  if (!isLocalNetwork) return undefined;
-  const port = location.port ? `:${location.port}` : "";
-  return {
-    authorizeUrl: `${location.protocol}//id.ai.localhost${port}/authorize`,
-    canisterId: II_CANISTER_ID,
-  };
-}
-
-// The origin this canister derives principals for, as the sync step wrote it,
-// or undefined to derive them for this page's own origin.
 //
-// Internet Identity checks it by fetching the launchpad's
-// `ii-alternative-origins`, and refuses the sign-in unless this page's origin
-// is listed there. The sync step lists only `https://<canister-id>.icp.net`
-// origins, so open the frontends at those URLs on mainnet.
-//
-// Not used on a local network: those names do not resolve to it, so Internet
-// Identity would refuse every sign-in. Locally each page signs in for its own
-// origin instead, and shows a principal of its own.
-async function derivationOrigin() {
-  if (isLocalNetwork) return undefined;
-  try {
-    const response = await fetch("/.well-known/ii-derivation-origin", { cache: "no-store" });
-    if (!response.ok) return undefined;
-    return (await response.text()).trim() || undefined;
-  } catch {
-    return undefined;
-  }
+// And the person signs in once. A page that holds no sign-in asks Internet
+// Identity, without showing anything, for the one made on another frontend
+// (reauth.js). Only when there is none does the button ask them.
+
+import { AuthClient } from "./vendor/icp-sdk.js";
+import {
+  REAUTH_PATH,
+  clientOptions,
+  derivationOrigin,
+  isLocalNetwork,
+  markSilentSignInTried,
+  silentSignInDeclared,
+  silentSignInTried,
+} from "./session.js";
+
+// Sends the page to the silent sign-in, once per tab, when it could work:
+// principals are shared (there is a derivation origin), and this origin
+// declares the page Internet Identity returns to. `true` when the page is
+// leaving.
+async function trySilentSignIn(origin) {
+  if (isLocalNetwork || !origin || silentSignInTried()) return false;
+  if (!(await silentSignInDeclared())) return false;
+  markSilentSignInTried();
+  const here = new URLSearchParams(location.search);
+  const there = new URLSearchParams({ next: location.pathname });
+  // The launchpad's buttons say who is signed in there.
+  if (here.get("hint")) there.set("hint", here.get("hint"));
+  location.replace(`${REAUTH_PATH}?${there}`);
+  return true;
 }
 
 async function main() {
@@ -56,16 +43,10 @@ async function main() {
   const principal = document.getElementById("principal");
   const note = document.getElementById("auth-note");
 
-  // The asset canister hands the page the network's root key in the `ic_env`
-  // cookie. Only a local network needs it, since its key is not mainnet's.
-  const env = safeGetCanisterEnv();
   const origin = await derivationOrigin();
+  const client = new AuthClient(clientOptions(origin));
 
-  const client = new AuthClient({
-    identityProvider: identityProvider(),
-    derivationOrigin: origin,
-    agentOptions: isLocalNetwork && env?.IC_ROOT_KEY ? { rootKey: env.IC_ROOT_KEY } : undefined,
-  });
+  if (!client.isAuthenticated() && (await trySilentSignIn(origin))) return;
 
   if (note) {
     note.textContent = origin
@@ -78,12 +59,17 @@ async function main() {
     principal.value = who ? who.toText() : "";
     button.textContent = who ? "Sign out" : "Sign in with Internet Identity";
     button.disabled = false;
+    // For a page that links to the other frontends, such as the launchpad.
+    document.dispatchEvent(new CustomEvent("sign-in-changed", { detail: who?.toText() }));
   };
 
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
       if (client.isAuthenticated()) {
+        // Signing out ends the sign-in Internet Identity keeps, so no frontend
+        // can resume it. This tab does not ask again either.
+        markSilentSignInTried();
         await client.signOut();
       } else {
         await client.signIn();
