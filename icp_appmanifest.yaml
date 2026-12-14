@@ -1,0 +1,60 @@
+# What this bundle is on a cloud engine (Open Cloud): which apps its canisters
+# make, the suite they form, and the app people sign in through. The console
+# reads it when the bundle is installed and records it on the engine's
+# operator, which then sends every canister the same sign-in the sync step
+# (sync/well-known.js) wrote, and keeps it when a domain is added later.
+#
+# `icp project bundle` copies this file into the bundle as it is.
+version: 1
+
+# For a console that reads one app per bundle: the bundle as a single app that
+# opens at, and signs in through, the launchpad. A console that reads `suite`
+# and `apps` below uses those and ignores these three lines.
+name: SSO canister example
+description: Three frontends that give a person the same Internet Identity principal.
+main_canister: launchpad
+
+suite:
+  # A suggestion: the person installing may change it, for example to install
+  # the bundle twice on one engine.
+  key: sso-example
+  name: SSO example
+  # The key of one of `apps`. Every app derives its principals for that app's
+  # main canister. Changing it after people signed in gives them all a new
+  # principal.
+  signIn: launchpad
+
+apps:
+  # key: the app's identity on the engine. Do not change it after the first
+  # install.
+  - key: launchpad
+    name: Launchpad
+    description: Start page of the suite, with one button per app
+    # A name from `canisters`: the canister the app opens at.
+    main: launchpad
+    # Left: the canister's name in icp.yaml. Right: its label in the console.
+    canisters:
+      launchpad: Frontend
+      launchpad-backend: Backend
+    # A suggestion too: the app's name under the domain the person installing
+    # gives the suite. The domain itself is theirs, so it is not in this file.
+    subdomain: apps
+
+  - key: openhr
+    name: OpenHR
+    description: People, time off and documents
+    # A path the main canister serves.
+    icon: /icon.svg
+    main: openhr
+    canisters:
+      openhr: Frontend
+    subdomain: hr
+
+  - key: openteam
+    name: OpenTeam
+    description: Teams and members
+    icon: /icon.svg
+    main: openteam
+    canisters:
+      openteam: Frontend
+    subdomain: team
