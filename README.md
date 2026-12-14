@@ -46,11 +46,29 @@ them, because every frontend derives its principals for the launchpad's origin.
   domain. It keeps the list across upgrades, and the launchpad page draws one
   button per app from it.
 
+## What the bundle is on a cloud engine
+
+[`icp_appmanifest.yaml`](icp_appmanifest.yaml) says what these canisters are
+once the bundle is installed on a cloud engine (Open Cloud): three apps
+(`launchpad`, `openhr`, `openteam`), the suite they form, and `launchpad` as the
+app the others sign in through. `icp project bundle` copies the file into the
+bundle, and the console reads it at install.
+
+Without it the engine has no record of which canister the apps sign in
+through. Its operator sends every recorded canister a config
+(`on_config_update`), and with nothing to go by that config gives each frontend
+its own address, replacing what the sync step wrote: the three apps then show
+three different principals.
+
+The suite key and the subdomains in the file are suggestions the person
+installing can change. The domain is theirs, so the file names none.
+
 ## Project structure
 
 ```
 .
 ├── icp.yaml              # the four canisters and their sync steps
+├── icp_appmanifest.yaml  # the apps, the suite and its sign-in app, for a cloud engine
 ├── sync
 │   ├── well-known.js     # the quickjs sync step: writes the .well-known files,
 │   │                     # and sends the backend the app list
