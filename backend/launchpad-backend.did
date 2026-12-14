@@ -14,7 +14,25 @@ type CanisterConfig = record {
 // A map from canister id to that canister's config.
 type ConfigUpdate = vec record { principal; CanisterConfig };
 
+// One canister's entry as an Open Cloud engine's operator sends it, as far as
+// this canister reads it.
+type EngineCanisterConfig = record {
+  canister_id: principal;
+  // Bare hostnames: custom domains first, then `<canister-id>.icp.net`.
+  domains: vec text;
+};
+
+type EngineConfigResult = variant {
+  Ok;
+  Err: record { code: text; message: text };
+};
+
 service: {
+  // The engine's config for the app. Each listed app takes its domains from it.
+  // Accepted from a controller of this canister or of the launchpad frontend,
+  // which the engine's operator is.
+  on_config_update: (vec record { text; EngineCanisterConfig }) -> (EngineConfigResult);
+
   // Replaces the stored map with the argument. Controllers only. Rejected if a
   // canister id appears more than once.
   set_apps: (ConfigUpdate) -> ();

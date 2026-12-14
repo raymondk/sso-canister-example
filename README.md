@@ -53,6 +53,12 @@ that same sign-in without showing anything.
   frontend's name and icon from [`sync/apps.json`](sync/apps.json), and its
   domain. It keeps the list across upgrades, and the launchpad page draws one
   button per app from it.
+- **Buttons that follow the engine's domains.** On a cloud engine the operator
+  calls `on_config_update` on every canister of the app after each change, the
+  backend included. The backend takes each listed app's domains from it, so an
+  app given a custom domain in the console opens at that domain from the
+  launchpad, with no deploy. It accepts the call from its own controllers and
+  from a controller of the launchpad, which the operator is.
 
 ## What the bundle is on a cloud engine
 
