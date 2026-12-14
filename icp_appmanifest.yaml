@@ -7,12 +7,9 @@
 # `icp project bundle` copies this file into the bundle as it is.
 version: 1
 
-# For a console that reads one app per bundle: the bundle as a single app that
-# opens at, and signs in through, the launchpad. A console that reads `suite`
-# and `apps` below uses those and ignores these three lines.
+# What the bundle is called when it is uploaded.
 name: SSO canister example
 description: Three frontends that give a person the same Internet Identity principal.
-main_canister: launchpad
 
 suite:
   # A suggestion: the person installing may change it, for example to install
@@ -30,15 +27,13 @@ apps:
   - key: launchpad
     name: Launchpad
     description: Start page of the suite, with one button per app
-    # A name from `canisters`: the canister the app opens at.
+    # A name from `canisters`: the canister the app opens at. For the sign-in
+    # app it is also the canister every app derives its principals for.
     main: launchpad
     # Left: the canister's name in icp.yaml. Right: its label in the console.
     canisters:
       launchpad: Frontend
       launchpad-backend: Backend
-    # A suggestion too: the app's name under the domain the person installing
-    # gives the suite. The domain itself is theirs, so it is not in this file.
-    subdomain: apps
 
   - key: openhr
     name: OpenHR
@@ -48,7 +43,6 @@ apps:
     main: openhr
     canisters:
       openhr: Frontend
-    subdomain: hr
 
   - key: openteam
     name: OpenTeam
@@ -57,4 +51,3 @@ apps:
     main: openteam
     canisters:
       openteam: Frontend
-    subdomain: team

@@ -74,8 +74,7 @@ through. Its operator sends every recorded canister a config
 its own address, replacing what the sync step wrote: the three apps then show
 three different principals.
 
-The suite key and the subdomains in the file are suggestions the person
-installing can change. The domain is theirs, so the file names none.
+The suite key in the file is a suggestion the person installing can change.
 
 ## Project structure
 
