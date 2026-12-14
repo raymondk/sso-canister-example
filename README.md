@@ -240,6 +240,73 @@ same principal. A page opened at an origin that is not listed, such as
 `http://openhr.local.localhost:8000/`, gets *Unverified origin* from Internet
 Identity.
 
+## The same suite as one project per app
+
+[`suite-layout/`](suite-layout) holds the same three apps laid out the way a
+larger suite is: one project per app.
+
+```
+suite-layout
+├── icp.yaml               # the Launchpad's project and the workspace root;
+│                          # lists the two apps below as dependencies
+├── icp_appmanifest.yaml   # the suite: its apps, and the app people sign in through
+├── mops.toml
+├── sync/apps.json
+└── apps
+    ├── openhr/icp.yaml    # one canister, named `frontend`
+    └── openteam/icp.yaml  # one canister, named `frontend`
+```
+
+It builds from the sources one directory up (`launchpad/`, `openhr/`,
+`openteam/`, `shared/`, `backend/`, `sync/well-known.js`), so nothing is
+copied into the repository twice.
+
+```bash
+cd suite-layout
+icp project bundle -o sso-suite-layout.icp
+```
+
+What differs from the single project:
+
+- **Names.** A canister of the root project keeps its name (`launchpad`). A
+  canister of a project under `apps/` is `<path>:<name>`, for example
+  `apps/openhr:frontend`. The manifest and the launchpad's sync step use those
+  names.
+- **Each app's project knows only itself.** Its sync step cannot write "sign in
+  through the launchpad", so it writes the app's own address. After a plain
+  `icp deploy` the launchpad lists the apps, and each app still has its own
+  principal.
+- **The engine joins them.** On a cloud engine the manifest's `suite.signIn`
+  says who everyone signs in through, and the engine's operator sends that to
+  every canister. Installed through the console, that happens at install. From
+  a terminal it is one call after `icp deploy`, with the manifest's content and
+  the ids the deploy printed:
+
+  ```bash
+  icp canister call <operator id> applyManifest '(record {
+    suite = opt record { key = opt "sso-suite-layout"; name = opt "SSO suite layout"; sign_in = opt "launchpad" };
+    apps = opt vec {
+      record { key = opt "launchpad"; name = opt "Launchpad"; main = opt "launchpad";
+        canisters = opt vec {
+          record { name = opt "launchpad"; label = opt "Frontend"; canister_id = opt principal "<launchpad id>" };
+          record { name = opt "launchpad-backend"; label = opt "Backend"; canister_id = opt principal "<backend id>" } } };
+      record { key = opt "openhr"; name = opt "OpenHR"; icon_path = opt "/icon.svg"; main = opt "apps/openhr:frontend";
+        canisters = opt vec {
+          record { name = opt "apps/openhr:frontend"; label = opt "Frontend"; canister_id = opt principal "<openhr id>" } } };
+      record { key = opt "openteam"; name = opt "OpenTeam"; icon_path = opt "/icon.svg"; main = opt "apps/openteam:frontend";
+        canisters = opt vec {
+          record { name = opt "apps/openteam:frontend"; label = opt "Frontend"; canister_id = opt principal "<openteam id>" } } };
+    };
+  })'
+  ```
+
+Two things to know when changing it:
+
+- A bundle takes no file from outside its project, so each project's build
+  copies `sync/well-known.js` into itself. The copies are not committed.
+- Every project under `apps/` has to declare each environment the workspace
+  deploys to, besides the ones `icp` knows on its own.
+
 ## Changing the frontends
 
 To add a frontend, add its canister to `icp.yaml` like `openhr`, and add its name

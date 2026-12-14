@@ -1,3 +1,8 @@
 dist/
 .mops/
 .icp/
+# Copied in by the suite layout's builds from sync/well-known.js.
+suite-layout/sync/well-known.js
+suite-layout/apps/*/sync/
+suite-layout/**/dist/
+*.icp

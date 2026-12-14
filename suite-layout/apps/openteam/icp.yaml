@@ -1,0 +1,31 @@
+# The OpenTeam app as a project of its own: one frontend, named `frontend`. In
+# the workspace two directories up it is `apps/openteam:frontend`.
+#
+# Its sync step writes the canister's own address as its sign-in origin: this
+# project does not know the launchpad. On a cloud engine the suite's manifest
+# replaces that with the launchpad's.
+canisters:
+  - name: frontend
+    build:
+      steps:
+        - type: script
+          commands:
+            - sh -c 'rm -rf dist && mkdir -p dist && cp -R ../../../openteam/. ../../../shared/. dist/ && mkdir -p sync && cp ../../../sync/well-known.js sync/'
+        - type: pre-built
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/canister-release.wasm.gz
+          sha256: f501e77c343ed8fc5c1fb5e692b71825d68c97f2f8114b4116b2923bed68f392
+    sync:
+      steps:
+        - type: plugin
+          url: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/plugin-release.wasm
+          sha256: 39274ede48756c581db81a172f68552a7f86d19e7b611962e121b21dae540f49
+          dirs:
+            - dist
+        - type: plugin
+          url: https://github.com/dfinity/icp-cli-quickjs-plugin/releases/download/0.1.0/icp_js_plugin.wasm
+          sha256: 67164eb4fc7b0f8811170cd9aa248040b800960d34096e30eb6fc67a0ff5b41f
+          files:
+            script: sync/well-known.js
+          fields:
+            launcher: frontend
+            frontends: frontend

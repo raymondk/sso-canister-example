@@ -1,0 +1,45 @@
+# The suite on a cloud engine (Open Cloud), for the layout in this directory:
+# the same file as one directory up, with the canisters named the way this
+# workspace names them. A canister of the root project keeps its bare name; a
+# canister of a project under `apps/` is `<path of the project>:<name>`.
+#
+# `icp project bundle` copies this file into the bundle as it is.
+version: 1
+
+# What the bundle is called when it is uploaded.
+name: SSO canister example (suite layout)
+description: Three apps, each a project of its own, that give a person the same Internet Identity principal.
+
+suite:
+  # A suggestion: the person installing may change it.
+  key: sso-suite-layout
+  name: SSO suite layout
+  # The key of one of `apps`. Every app derives its principals for that app's
+  # main canister. The apps' own projects cannot write that at deploy, since
+  # they do not know the launchpad: the engine sends it from this line.
+  signIn: launchpad
+
+apps:
+  - key: launchpad
+    name: Launchpad
+    description: Start page of the suite, with one button per app
+    main: launchpad
+    canisters:
+      launchpad: Frontend
+      launchpad-backend: Backend
+
+  - key: openhr
+    name: OpenHR
+    description: People, time off and documents
+    icon: /icon.svg
+    main: apps/openhr:frontend
+    canisters:
+      apps/openhr:frontend: Frontend
+
+  - key: openteam
+    name: OpenTeam
+    description: Teams and members
+    icon: /icon.svg
+    main: apps/openteam:frontend
+    canisters:
+      apps/openteam:frontend: Frontend
