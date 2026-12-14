@@ -10,10 +10,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# The backend's wasm carries no Candid interface, and without one
-# `icp canister call` guesses the argument's types from its text. That guess is
-# wrong for a list whose entries differ in shape, such as one `icon = opt "..."`
-# next to one `icon = null`, so every call names the interface.
+# Every call names the backend's interface file, so the arguments are typed
+# by it rather than guessed from their text, which goes wrong for a list whose
+# entries differ in shape, such as one `icon = opt "..."` next to one
+# `icon = null`.
 BACKEND_DID=backend/launchpad-backend.did
 
 openhr=$(icp canister status openhr --id-only)
@@ -29,8 +29,10 @@ if [[ -z "$gateway" ]]; then
   exit 1
 fi
 url() { echo "${gateway/:\/\//://$1.}"; }
-# The domain every frontend has, as `sync/well-known.js` writes it.
-domain() { echo "$1.icp.net"; }
+# The domain each frontend has on a local network, as `sync/well-known.js`
+# writes it: `<canister-name>.local.localhost:<port>`.
+host_port=${gateway#*://}
+domain() { echo "$1.local.${host_port/127.0.0.1/localhost}"; }
 
 # The backend holds the last config sent, so it knows which preset is live.
 current=$(icp canister call --candid "$BACKEND_DID" --query launchpad-backend list_canisters '()')
@@ -40,17 +42,17 @@ case "$preset" in
   a)
     config="(vec {
       record { principal \"$openhr\"; record {
-        domains = opt vec { \"$(domain "$openhr")\" };
+        domains = opt vec { \"$(domain openhr)\" };
         name = opt \"OpenHR\";
         icon = opt \"$(url "$openhr")/icon.svg\";
       } };
       record { principal \"$openteam\"; record {
-        domains = opt vec { \"$(domain "$openteam")\" };
+        domains = opt vec { \"$(domain openteam)\" };
         name = opt \"OpenTeam\";
         icon = opt \"$(url "$openteam")/icon.svg\";
       } };
       record { principal \"$launchpad\"; record {
-        domains = opt vec { \"$(domain "$launchpad")\" };
+        domains = opt vec { \"$(domain launchpad)\" };
         name = opt \"Launchpad\";
         icon = null;
       } };
@@ -62,7 +64,7 @@ case "$preset" in
     # placeholder for.
     config="(vec {
       record { principal \"$openhr\"; record {
-        domains = opt vec { \"$(domain "$openhr")\" };
+        domains = opt vec { \"$(domain openhr)\" };
         name = opt \"People & HR\";
         icon = opt \"$(url "$openhr")/icon-alt.svg\";
       } };
@@ -72,7 +74,7 @@ case "$preset" in
         icon = null;
       } };
       record { principal \"$launchpad\"; record {
-        domains = opt vec { \"$(domain "$launchpad")\" };
+        domains = opt vec { \"$(domain launchpad)\" };
         name = opt \"App Launcher\";
         icon = null;
       } };
@@ -84,4 +86,4 @@ echo "Sending preset $preset to launchpad-backend."
 icp canister call --candid "$BACKEND_DID" launchpad-backend on_config_update "$config" >/dev/null
 
 echo
-echo "The launchpad shows the new names: $(url "$launchpad")/"
+echo "The launchpad shows the new names: http://$(domain launchpad)/"

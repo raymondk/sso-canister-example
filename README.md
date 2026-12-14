@@ -22,12 +22,24 @@ them, because every frontend derives its principals for the launchpad's origin.
 
   | File | `launchpad` | `openhr`, `openteam` |
   |---|---|---|
-  | `/.well-known/ic-domains` | `<launchpad-id>.icp.net` | `<own-id>.icp.net` |
-  | `/.well-known/ii-derivation-origin` | `https://<launchpad-id>.icp.net` | `https://<launchpad-id>.icp.net` |
+  | `/.well-known/ic-domains` | its own domain | its own domain |
+  | `/.well-known/ii-derivation-origin` | the launchpad's origin | the launchpad's origin |
   | `/.well-known/ii-alternative-origins` | its own origin, then every other frontend's | its own origin |
 
-  Every domain is `<canister-id>.icp.net`. `ii-alternative-origins` is served with
-  `Access-Control-Allow-Origin: *`, since Internet Identity fetches it.
+  The domains depend on the environment being synced:
+
+  | Environment | Domain | Origin |
+  |---|---|---|
+  | `ic` | `<canister-id>.icp.net` | `https://<canister-id>.icp.net` |
+  | any other (`local`) | `<canister-name>.local.localhost:8000` | `http://<canister-name>.local.localhost:8000` |
+
+  Locally the canister's name is used, not its id, because the local gateway serves
+  a canister at `<name>.local.localhost` (and at `<id>.localhost`) but not at
+  `<id>.local.localhost`. The port is the local network's fixed gateway port in
+  `icp.yaml`.
+
+  `ii-alternative-origins` is served with `Access-Control-Allow-Origin: *`, since
+  Internet Identity fetches it.
 - **A sign-in widget on every page.** [`shared/auth.js`](shared/auth.js) adds a
   *Sign in with Internet Identity* button and a read-only box showing the signed-in
   principal. It reads the page's own `/.well-known/ii-derivation-origin` and passes
@@ -35,8 +47,10 @@ them, because every frontend derives its principals for the launchpad's origin.
 - **Keeping the written files across deploys.** Each site lists the three files in
   `_preserve`, so the asset sync of the next deploy does not delete them before the
   JavaScript step writes them again.
-- **A launchpad drawn from a backend.** `launchpad-backend` is a small Rust
-  canister. `toggle.sh` sends it a list of apps with names and icons, and the
+- **A launchpad drawn from a backend.** `launchpad-backend` is a small Motoko
+  canister ([`backend/main.mo`](backend/main.mo)), built with the
+  `@dfinity/motoko` recipe from its entry in `mops.toml`. `toggle.sh` sends it a
+  list of apps with names and icons, which it keeps across upgrades, and the
   launchpad page draws one button per app from it.
 
 ## Project structure
@@ -54,7 +68,10 @@ them, because every frontend derives its principals for the launchpad's origin.
 ├── openhr                # site: sign-in
 ├── openteam              # site: sign-in
 ├── toggle.sh             # sends one of two preset app lists to the backend
-└── backend               # the launchpad-backend canister (Rust)
+├── mops.toml             # Motoko toolchain, dependencies and the backend entry
+└── backend               # the launchpad-backend canister (Motoko)
+    ├── main.mo
+    └── launchpad-backend.did
 ```
 
 The build step of each frontend copies its own directory and `shared/` into
@@ -63,7 +80,9 @@ The build step of each frontend copies its own directory and `shared/` into
 ## Prerequisites
 
 - [icp-cli](https://cli.internetcomputer.org)
-- A Rust toolchain with the `wasm32-unknown-unknown` target, for the backend.
+- [mops](https://mops.one/docs/install) and `ic-wasm`, for the Motoko backend
+  (both come with the icp-cli installation). `mops` installs the Motoko compiler
+  version pinned in `mops.toml`.
 - `bash` and `curl`, for `toggle.sh`.
 
 The certified-assets wasms and both sync plugins are downloaded by `icp` from
@@ -76,18 +95,20 @@ icp network start -d
 icp deploy
 ```
 
-The local network is started with Internet Identity (`ii: true` in `icp.yaml`),
-served at `http://id.ai.localhost:<port>`. The deploy prints, for each frontend,
-the three files the JavaScript step wrote:
+The local network's gateway listens on port 8000, so nothing else may be using
+that port (another project's local network included). The network is started with
+Internet Identity (`ii: true` in `icp.yaml`), served at
+`http://id.ai.localhost:8000`. The deploy prints, for each frontend, the three
+files the JavaScript step wrote:
 
 ```
-[openhr] openhr: ic-domains <openhr-id>.icp.net
-[openhr] openhr: ii-derivation-origin https://<launchpad-id>.icp.net
-[openhr] openhr: ii-alternative-origins https://<openhr-id>.icp.net
+[openhr] openhr: ic-domains openhr.local.localhost:8000
+[openhr] openhr: ii-derivation-origin http://launchpad.local.localhost:8000
+[openhr] openhr: ii-alternative-origins http://openhr.local.localhost:8000
 ```
 
-Open any frontend URL that `icp deploy` prints and press *Sign in with Internet
-Identity*. To see the launchpad's buttons, send the backend an app list, and run
+Open a frontend at the URL `icp deploy` prints, such as
+`http://openhr.local.localhost:8000/`, and press *Sign in with Internet Identity*. To see the launchpad's buttons, send the backend an app list, and run
 it again to switch to the other preset:
 
 ```sh
@@ -104,16 +125,19 @@ Stop the network when you're done:
 icp network stop
 ```
 
-### Shared principals on a local network
+### Which URL to open
 
-Internet Identity checks a derivation origin by fetching
-`https://<launchpad-id>.icp.net/.well-known/ii-alternative-origins`, and those
-names do not resolve to a local network. So on a local network `auth.js` does not
-pass a derivation origin: each frontend signs in for its own origin, and shows a
-different principal. On mainnet, with the frontends opened at their
-`<canister-id>.icp.net` URLs, all three show the same principal. Opened at any
-other URL (such as `<canister-id>.icp0.io`), a frontend is not in the launchpad's
-alternative origins and Internet Identity refuses the sign-in.
+Internet Identity checks a derivation origin by fetching the launchpad's
+`/.well-known/ii-alternative-origins`, and refuses the sign-in unless the page's
+own origin is listed there. So a frontend shares the launchpad's principal only
+when opened at the origin the sync step wrote:
+
+- locally, `http://<canister-name>.local.localhost:8000/`, which is what
+  `icp deploy` prints and where the launchpad's buttons lead. At
+  `http://<canister-id>.localhost:8000/` Internet Identity answers *Unverified
+  origin*.
+- on mainnet (`icp deploy -e ic`), `https://<canister-id>.icp.net/`. At any other
+  URL, such as `<canister-id>.icp0.io`, Internet Identity refuses the sign-in.
 
 ## Changing the frontends
 

@@ -4,21 +4,29 @@
 // `on_config_update` writes, with the same formats:
 //
 // - `/.well-known/ic-domains`: the canister's own domains, one per line.
-// - `/.well-known/ii-derivation-origin`: `https://` and the launcher's domain,
+// - `/.well-known/ii-derivation-origin`: the launcher's origin,
 //   so every frontend derives its principals for the launcher's origin.
 // - `/.well-known/ii-alternative-origins`: the origins that may derive
 //   principals for this canister's origin, as `{"alternativeOrigins":[...]}`.
 //   The launcher lists its own origin and every other frontend's; any other
 //   frontend lists only its own, since nothing derives against it.
 //
-// Every canister's domain is `<canister-id>.icp.net`.
+// Every canister's domain depends on the environment being synced:
+// - `ic`: `<canister-id>.icp.net`, served over `https://`;
+// - any other (a local network): `<canister-name>.local.localhost:8000`,
+//   served over `http://` by the local network's gateway on port 8000 (see
+//   icp.yaml). The local gateway serves a canister at `<name>.local.localhost`
+//   (and at `<canister-id>.localhost`), but not at `<canister-id>.local.localhost`,
+//   so the name is what makes these origins reachable.
 //
 // Fields, from the step in icp.yaml:
 //   launcher   the name of the canister the others derive against
 //   frontends  the names of every frontend canister, comma-separated,
 //              the launcher included
 
-const DOMAIN_SUFFIX = "icp.net";
+const isIc = environment === "ic";
+const DOMAIN_SUFFIX = isIc ? "icp.net" : "local.localhost:8000";
+const SCHEME = isIc ? "https" : "http";
 
 function requireField(name) {
   const value = (fields[name] ?? "").trim();
@@ -43,7 +51,7 @@ function idOf(name) {
 }
 
 function domainOf(name) {
-  return `${idOf(name)}.${DOMAIN_SUFFIX}`;
+  return `${isIc ? idOf(name) : name}.${DOMAIN_SUFFIX}`;
 }
 
 // The canister being synced, by name.
@@ -56,13 +64,13 @@ if (!me) {
 }
 
 const myDomains = [domainOf(me)];
-const derivationOrigin = `https://${domainOf(launcher)}`;
+const derivationOrigin = `${SCHEME}://${domainOf(launcher)}`;
 
 // Own domains first, then the other frontends', each once.
 const alternativeOrigins =
   me === launcher
-    ? [...new Set([...myDomains, ...frontends.map(domainOf)])].map((d) => `https://${d}`)
-    : myDomains.map((d) => `https://${d}`);
+    ? [...new Set([...myDomains, ...frontends.map(domainOf)])].map((d) => `${SCHEME}://${d}`)
+    : myDomains.map((d) => `${SCHEME}://${d}`);
 
 const assets = [
   {

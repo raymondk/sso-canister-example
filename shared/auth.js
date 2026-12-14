@@ -32,12 +32,12 @@ function identityProvider() {
 // The origin this canister derives principals for, as the sync step wrote it,
 // or undefined to derive them for this page's own origin.
 //
-// Not used on a local network: Internet Identity checks a derivation origin
-// by fetching its `ii-alternative-origins` from `https://<domain>`, and the
-// `<canister-id>.icp.net` names the sync step writes do not resolve to a local
-// network. Locally each page signs in for its own origin instead.
+// Internet Identity checks it by fetching the launchpad's
+// `ii-alternative-origins`, and refuses the sign-in unless this page's origin
+// is listed there. The sync step lists `https://<canister-id>.icp.net` on
+// mainnet and `http://<canister-name>.local.localhost:8000` on a local network,
+// so open the frontends at those URLs.
 async function derivationOrigin() {
-  if (isLocalNetwork) return undefined;
   try {
     const response = await fetch("/.well-known/ii-derivation-origin", { cache: "no-store" });
     if (!response.ok) return undefined;

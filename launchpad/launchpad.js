@@ -31,10 +31,20 @@ const isLocalNetwork =
 
 // The URL a canister is served from by its id, which works whether or not it
 // has a domain of its own.
+// Canister id -> name, for every canister of the project, read from the
+// `ic_env` cookie in `main`.
+const canisterNames = new Map();
+
 function canisterUrl(canisterId, ownId) {
   const port = location.port ? `:${location.port}` : "";
   if (isLocalNetwork) {
-    return `${location.protocol}//${canisterId}.localhost${port}/`;
+    // A project canister at `<name>.local.localhost`, the origin the sync step
+    // lists in the launchpad's `ii-alternative-origins`, so its sign-in shares
+    // the launchpad's principal. Any other canister at `<id>.localhost`.
+    const name = canisterNames.get(canisterId);
+    return name
+      ? `${location.protocol}//${name}.local.localhost${port}/`
+      : `${location.protocol}//${canisterId}.localhost${port}/`;
   }
   // On a gateway that addresses this page by canister id, the same gateway
   // with the id swapped.
@@ -127,6 +137,11 @@ async function main() {
     return;
   }
   const ownId = env["PUBLIC_CANISTER_ID:launchpad"];
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith("PUBLIC_CANISTER_ID:")) {
+      canisterNames.set(value, key.slice("PUBLIC_CANISTER_ID:".length));
+    }
+  }
 
   const agent = await HttpAgent.create({ rootKey: env.IC_ROOT_KEY });
   const backend = Actor.createActor(idlFactory, { agent, canisterId: backendId });

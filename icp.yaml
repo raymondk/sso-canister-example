@@ -5,7 +5,7 @@ networks:
     # buttons.
     ii: true
     gateway:
-      port: 0
+      port: 8000
 
 # Three frontends, each a dfinity/certified-assets canister (v1.1.0-beta.5),
 # deployed the way the static-site recipe deploys one: the released canister
@@ -96,11 +96,8 @@ canisters:
             frontends: openhr,openteam,launchpad
 
   # The launchpad's data: stores the map `toggle.sh` sends it and serves it to
-  # the launchpad page, which draws one button per app from it.
+  # the launchpad page, which draws one button per app from it. A Motoko
+  # canister, built by `mops` from the `launchpad-backend` entry in mops.toml.
   - name: launchpad-backend
-    build:
-      steps:
-        - type: script
-          commands:
-            - cargo build --locked --manifest-path backend/Cargo.toml --target wasm32-unknown-unknown --profile canister-release
-            - sh -c 'cp backend/target/wasm32-unknown-unknown/canister-release/launchpad_backend.wasm "$ICP_WASM_OUTPUT_PATH"'
+    recipe:
+      type: "@dfinity/motoko@v5.1.0"
